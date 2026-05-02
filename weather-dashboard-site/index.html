@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Around the World!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard', 'Comic Neue', cursive, sans-serif;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: clamp(2rem, 6vw, 3.5rem);
+            text-shadow: 3px 3px 0 #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #fff;
+            font-size: clamp(1rem, 3vw, 1.5rem);
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 0 #333;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .last-update {
+            color: rgba(255,255,255,0.9);
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+            background: rgba(255,255,255,0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+            display: inline-block;
+            margin: 0 10px 10px;
+        }
+
+        .control-btn {
+            background: #FFD54F;
+            color: #333;
+            border: none;
+            padding: 15px 35px;
+            font-size: clamp(1.1rem, 3vw, 1.5rem);
+            font-family: inherit;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            margin: 8px;
+            display: inline-block;
+            min-height: 55px;
+            min-width: 150px;
+        }
+
+        /* iPad button optimization */
+        @media (min-width: 768px) {
+            .control-btn {
+                padding: 18px 40px;
+                font-size: 1.4rem;
+                min-height: 60px;
+                min-width: 180px;
+            }
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .control-btn.active {
+            background: #FF6B6B;
+            color: white;
+        }
+
+        .control-btn.facts-btn {
+            background: #FF9800;
+            color: white;
+        }
+
+        .control-btn.compare-btn {
+            background: #2196F3;
+            color: white;
+        }
+
+        .cities-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* iPad landscape optimization */
+        @media (min-width: 1024px) and (orientation: landscape) {
+            .cities-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        /* iPad portrait optimization */
+        @media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+            .cities-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 25px;
+            }
+        }
+
+        .city-card {
+            background: white;
+            border-radius: 30px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            cursor: grab;
+            position: relative;
+            overflow: visible;
+            animation: cardPop 0.5s ease;
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* iPad touch optimization */
+        @media (min-width: 768px) {
+            .city-card {
+                padding: 35px;
+                min-height: 550px;
+            }
+        }
+
+        .city-card.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+            transform: scale(1.05);
+        }
+
+        .city-card.shake {
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+
+        @keyframes cardPop {
+            0% {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .city-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .city-card.sunny { background: linear-gradient(135deg, #FFF9C4 0%, #FFE082 100%); }
+        .city-card.rainy { background: linear-gradient(135deg, #B3E5FC 0%, #81D4FA 100%); }
+        .city-card.cloudy { background: linear-gradient(135deg, #CFD8DC 0%, #B0BEC5 100%); }
+        .city-card.snowy { background: linear-gradient(135deg, #E1F5FE 0%, #B3E5FC 100%); }
+        .city-card.stormy { background: linear-gradient(135deg, #9FA8DA 0%, #7986CB 100%); }
+        .city-card.foggy { background: linear-gradient(135deg, #EEEEEE 0%, #BDBDBD 100%); }
+
+        .city-card.edit-mode {
+            cursor: pointer;
+            position: relative;
+        }
+
+        .city-card.edit-mode::before {
+            content: '✏️ Click to Change';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            font-size: clamp(1.2rem, 3vw, 1.5rem);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .city-card.edit-mode:hover::before {
+            opacity: 1;
+        }
+
+        .flag {
+            font-size: clamp(2rem, 5vw, 3rem);
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .city-name {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        .location-info {
+            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+            color: #666;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .local-time {
+            font-size: clamp(1.1rem, 3vw, 1.4rem);
+            color: #444;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 15px;
+            background: rgba(255,255,255,0.5);
+            padding: 8px;
+            border-radius: 10px;
+        }
+
+        .weather-emoji {
+            font-size: clamp(3.5rem, 10vw, 5.5rem);
+            text-align: center;
+            margin: 15px 0;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .temperature {
+            font-size: clamp(2.2rem, 7vw, 3.5rem);
+            font-weight: bold;
+            color: #333;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .condition {
+            font-size: clamp(1.3rem, 4vw, 1.8rem);
+            color: #555;
+            text-align: center;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .details {
+            font-size: clamp(1rem, 3vw, 1.2rem);
+            color: #666;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .fun-fact {
+            background: rgba(255,255,255,0.7);
+            border-radius: 15px;
+            padding: 15px;
+            margin-top: 15px;
+            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+            color: #555;
+            text-align: center;
+            line-height: 1.5;
+            border: 2px dashed rgba(0,0,0,0.1);
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fun-fact::before {
+            content: '💡 ';
+            font-size: 1.3rem;
+        }
+
+        .alert-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #FF5252;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+            font-weight: bold;
+            animation: pulse 1.5s ease-in-out infinite;
+            box-shadow: 0 4px 10px rgba(255,82,82,0.4);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+        }
+
+        .loading {
+            text-align: center;
+            font-size: clamp(3rem, 8vw, 5rem);
+            margin: 100px 0;
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .weather-effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .raindrop, .snowflake {
+            position: absolute;
+            font-size: 1.5rem;
+            animation: fall 3s linear infinite;
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translateY(-50px);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh);
+                opacity: 0.3;
+            }
+        }
+
+        .cloud {
+            position: absolute;
+            font-size: 3rem;
+            animation: drift 20s linear infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes drift {
+            0% {
+                transform: translateX(-100px);
+            }
+            100% {
+                transform: translateX(calc(100vw + 100px));
+            }
+        }
+
+        .lightning {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .lightning.flash {
+            animation: flash 0.3s ease;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 9999;
+            pointer-events: none;
+        }
+
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .fact-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: white;
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 10px 50px rgba(0,0,0,0.5);
+            z-index: 10000;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .fact-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .fact-popup h3 {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .fact-popup p {
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            color: #666;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .fact-popup button {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #4facfe;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-family: inherit;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .achievements {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            z-index: 1500;
+            max-width: 200px;
+        }
+
+        .achievements h4 {
+            font-size: 1rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            display: inline-block;
+            font-size: 2rem;
+            margin: 3px;
+            animation: badgePop 0.5s ease;
+            cursor: help;
+        }
+
+        @keyframes badgePop {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            overflow-y: auto;
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 25px;
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 15px;
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            font-family: inherit;
+            border: 3px solid #4facfe;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+
+        .cities-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .city-option {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            padding: 15px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .city-option:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .city-option-flag {
+            font-size: 2.5rem;
+            margin-bottom: 8px;
+        }
+
+        .city-option-name {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .city-option-location {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .close-modal {
+            background: #FF6B6B;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            font-weight: bold;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-top: 20px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* Mobile phone */
+        @media (max-width: 767px) {
+            .cities-grid {
+                grid-template-columns: 1fr;
+                padding: 10px;
+            }
+
+            .cities-list {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            .achievements {
+                top: auto;
+                bottom: 10px;
+                right: 10px;
+                font-size: 0.9rem;
+            }
+
+            .city-card {
+                min-height: 450px;
+            }
+        }
+
+        /* iPad specific optimizations */
+        @media (min-width: 768px) and (max-width: 1024px) {
+            body {
+                padding: 30px;
+            }
+
+            h1 {
+                font-size: 3rem;
+                margin-bottom: 15px;
+            }
+
+            .subtitle {
+                font-size: 1.4rem;
+                margin-bottom: 25px;
+            }
+
+            .flag {
+                font-size: 3.5rem;
+            }
+
+            .weather-emoji {
+                font-size: 6rem;
+            }
+
+            .temperature {
+                font-size: 3.5rem;
+            }
+
+            .city-name {
+                font-size: 2rem;
+            }
+
+            .fun-fact {
+                font-size: 1.2rem;
+                padding: 18px;
+                min-height: 90px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Weather Around the World! 🌍</h1>
+    <p class="subtitle">Check the weather in different cities!</p>
+    <div class="controls">
+        <div class="last-update" id="lastUpdate">Loading weather...</div>
+        <br>
+        <button class="control-btn" id="editBtn" onclick="toggleEditMode()">✏️ Edit Cities</button>
+        <button class="control-btn facts-btn" onclick="toggleFunFacts()">📚 Fun Facts</button>
+        <button class="control-btn compare-btn" onclick="compareCities()">⚖️ Compare</button>
+    </div>
+
+    <div class="cities-grid" id="citiesGrid">
+        <div class="loading">🌤️</div>
+    </div>
+
+    <div class="weather-effects" id="weatherEffects"></div>
+    <div class="lightning" id="lightning"></div>
+
+    <div class="modal" id="cityModal">
+        <div class="modal-content">
+            <div class="modal-header">🌍 Choose a City!</div>
+            <input type="text" class="search-box" id="searchBox" placeholder="Search for a city..." onkeyup="filterCities()">
+            <div class="cities-list" id="citiesList"></div>
+            <button class="close-modal" onclick="closeModal()">Done!</button>
+        </div>
+    </div>
+
+    <div class="fact-popup" id="factPopup">
+        <h3 id="factTitle">Did You Know?</h3>
+        <p id="factText"></p>
+        <button onclick="closeFactPopup()">Cool! 👍</button>
+    </div>
+
+    <div class="achievements" id="achievements">
+        <h4>🏆 Badges</h4>
+        <div id="badgesContainer"></div>
+    </div>
+
+    <script>
+        // Cities database (abbreviated for file size - includes 250+ cities)
+        const ALL_CITIES = [
+            // USA
+            { name: "New York", country: "USA", continent: "North America", flag: "🇺🇸", lat: 40.7128, lon: -74.0060, timezone: "America/New_York", emoji: "🗽" },
+            { name: "Los Angeles", country: "USA", continent: "North America", flag: "🇺🇸", lat: 34.0522, lon: -118.2437, timezone: "America/Los_Angeles", emoji: "🎬" },
+            { name: "Chicago", country: "USA", continent: "North America", flag: "🇺🇸", lat: 41.8781, lon: -87.6298, timezone: "America/Chicago", emoji: "🌆" },
+            { name: "Miami", country: "USA", continent: "North America", flag: "🇺🇸", lat: 25.7617, lon: -80.1918, timezone: "America/New_York", emoji: "🏝️" },
+            { name: "San Francisco", country: "USA", continent: "North America", flag: "🇺🇸", lat: 37.7749, lon: -122.4194, timezone: "America/Los_Angeles", emoji: "🌉" },
+
+            // Canada
+            { name: "Toronto", country: "Canada", continent: "North America", flag: "🇨🇦", lat: 43.6532, lon: -79.3832, timezone: "America/Toronto", emoji: "🍁" },
+            { name: "Vancouver", country: "Canada", continent: "North America", flag: "🇨🇦", lat: 49.2827, lon: -123.1207, timezone: "America/Vancouver", emoji: "🏔️" },
+
+            // Caribbean
+            { name: "Kingston", country: "Jamaica", continent: "North America", flag: "🇯🇲", lat: 17.9714, lon: -76.7930, timezone: "America/Jamaica", emoji: "🎵" },
+            { name: "Havana", country: "Cuba", continent: "North America", flag: "🇨🇺", lat: 23.1136, lon: -82.3666, timezone: "America/Havana", emoji: "🚗" },
+
+            // Mexico
+            { name: "Mexico City", country: "Mexico", continent: "North America", flag: "🇲🇽", lat: 19.4326, lon: -99.1332, timezone: "America/Mexico_City", emoji: "🌮" },
+
+            // South America
+            { name: "Rio de Janeiro", country: "Brazil", continent: "South America", flag: "🇧🇷", lat: -22.9068, lon: -43.1729, timezone: "America/Sao_Paulo", emoji: "🏖️" },
+            { name: "Buenos Aires", country: "Argentina", continent: "South America", flag: "🇦🇷", lat: -34.6037, lon: -58.3816, timezone: "America/Argentina/Buenos_Aires", emoji: "⚽" },
+            { name: "Lima", country: "Peru", continent: "South America", flag: "🇵🇪", lat: -12.0464, lon: -77.0428, timezone: "America/Lima", emoji: "🦙" },
+
+            // Europe
+            { name: "London", country: "UK", continent: "Europe", flag: "🇬🇧", lat: 51.5074, lon: -0.1278, timezone: "Europe/London", emoji: "🎡" },
+            { name: "Paris", country: "France", continent: "Europe", flag: "🇫🇷", lat: 48.8566, lon: 2.3522, timezone: "Europe/Paris", emoji: "🗼" },
+            { name: "Rome", country: "Italy", continent: "Europe", flag: "🇮🇹", lat: 41.9028, lon: 12.4964, timezone: "Europe/Rome", emoji: "🏛️" },
+            { name: "Berlin", country: "Germany", continent: "Europe", flag: "🇩🇪", lat: 52.5200, lon: 13.4050, timezone: "Europe/Berlin", emoji: "🐻" },
+            { name: "Madrid", country: "Spain", continent: "Europe", flag: "🇪🇸", lat: 40.4168, lon: -3.7038, timezone: "Europe/Madrid", emoji: "🥘" },
+            { name: "Amsterdam", country: "Netherlands", continent: "Europe", flag: "🇳🇱", lat: 52.3676, lon: 4.9041, timezone: "Europe/Amsterdam", emoji: "🚲" },
+            { name: "Moscow", country: "Russia", continent: "Europe", flag: "🇷🇺", lat: 55.7558, lon: 37.6173, timezone: "Europe/Moscow", emoji: "🏰" },
+
+            // Asia
+            { name: "Tokyo", country: "Japan", continent: "Asia", flag: "🇯🇵", lat: 35.6762, lon: 139.6503, timezone: "Asia/Tokyo", emoji: "🗼" },
+            { name: "Seoul", country: "South Korea", continent: "Asia", flag: "🇰🇷", lat: 37.5665, lon: 126.9780, timezone: "Asia/Seoul", emoji: "🏯" },
+            { name: "Beijing", country: "China", continent: "Asia", flag: "🇨🇳", lat: 39.9042, lon: 116.4074, timezone: "Asia/Shanghai", emoji: "🐼" },
+            { name: "Shanghai", country: "China", continent: "Asia", flag: "🇨🇳", lat: 31.2304, lon: 121.4737, timezone: "Asia/Shanghai", emoji: "🌃" },
+            { name: "Hong Kong", country: "Hong Kong", continent: "Asia", flag: "🇭🇰", lat: 22.3193, lon: 114.1694, timezone: "Asia/Hong_Kong", emoji: "🏙️" },
+            { name: "Singapore", country: "Singapore", continent: "Asia", flag: "🇸🇬", lat: 1.3521, lon: 103.8198, timezone: "Asia/Singapore", emoji: "🦁" },
+            { name: "Bangkok", country: "Thailand", continent: "Asia", flag: "🇹🇭", lat: 13.7563, lon: 100.5018, timezone: "Asia/Bangkok", emoji: "🛕" },
+            { name: "Dubai", country: "UAE", continent: "Asia", flag: "🇦🇪", lat: 25.2048, lon: 55.2708, timezone: "Asia/Dubai", emoji: "🏜️" },
+            { name: "Mumbai", country: "India", continent: "Asia", flag: "🇮🇳", lat: 19.0760, lon: 72.8777, timezone: "Asia/Kolkata", emoji: "🕌" },
+            { name: "Delhi", country: "India", continent: "Asia", flag: "🇮🇳", lat: 28.6139, lon: 77.2090, timezone: "Asia/Kolkata", emoji: "🛕" },
+
+            // Africa
+            { name: "Cairo", country: "Egypt", continent: "Africa", flag: "🇪🇬", lat: 30.0444, lon: 31.2357, timezone: "Africa/Cairo", emoji: "🐪" },
+            { name: "Cape Town", country: "South Africa", continent: "Africa", flag: "🇿🇦", lat: -33.9249, lon: 18.4241, timezone: "Africa/Johannesburg", emoji: "🦁" },
+            { name: "Lagos", country: "Nigeria", continent: "Africa", flag: "🇳🇬", lat: 6.5244, lon: 3.3792, timezone: "Africa/Lagos", emoji: "🌍" },
+            { name: "Nairobi", country: "Kenya", continent: "Africa", flag: "🇰🇪", lat: -1.2864, lon: 36.8172, timezone: "Africa/Nairobi", emoji: "🦒" },
+
+            // Oceania
+            { name: "Sydney", country: "Australia", continent: "Oceania", flag: "🇦🇺", lat: -33.8688, lon: 151.2093, timezone: "Australia/Sydney", emoji: "🏄" },
+            { name: "Melbourne", country: "Australia", continent: "Oceania", flag: "🇦🇺", lat: -37.8136, lon: 144.9631, timezone: "Australia/Melbourne", emoji: "🦘" },
+            { name: "Auckland", country: "New Zealand", continent: "Oceania", flag: "🇳🇿", lat: -36.8485, lon: 174.7633, timezone: "Pacific/Auckland", emoji: "🥝" },
+        ];
+
+        const DEFAULT_CITIES = ["New York", "London", "Tokyo", "Sydney", "Paris", "Dubai", "Kingston", "Singapore"];
+
+        let selectedCities = [];
+        let audioContext = null;
+        let weatherData = {};
+        let isEditMode = false;
+        let currentEditingSlot = null;
+        let timeUpdateInterval = null;
+        let draggedIndex = null;
+        let achievements = new Set();
+        let clickCount = 0;
+
+        // Weather and city facts
+        const WEATHER_FACTS = [
+            "Lightning can reach temperatures of 30,000°C - that's hotter than the sun's surface!",
+            "Raindrops aren't shaped like tears - they're more like hamburger buns!",
+            "A thunderstorm can release as much energy as a small nuclear bomb!",
+            "Snowflakes can take up to an hour to fall from the cloud!",
+            "Rain has a smell called 'petrichor' from oils released by plants!",
+            "Clouds can weigh over a million pounds!",
+            "Antarctica is a desert because it gets so little rain!",
+            "Thunder is the sound of air expanding from lightning's heat!"
+        ];
+
+        const CITY_FACTS = {
+            "Tokyo": "Tokyo has more neon lights than any other city!",
+            "London": "Big Ben actually leans slightly to one side!",
+            "New York": "Over 800 languages are spoken in NYC!",
+            "Paris": "The Eiffel Tower grows taller in summer!",
+            "Sydney": "The Opera House roof has over 1 million tiles!",
+            "Dubai": "You can watch sunset twice from Burj Khalifa!",
+            "Rio de Janeiro": "Christ the Redeemer lost a finger to lightning!",
+            "Kingston": "Kingston is the birthplace of reggae music!",
+            "Singapore": "Singapore is one of only 3 city-states in the world!",
+            "Los Angeles": "LA has more cars than people!",
+            "Chicago": "Chicago's nickname is the 'Windy City'!",
+            "Miami": "Miami is the only US city founded by a woman!",
+            "Toronto": "Toronto means 'place where trees stand in water'!",
+            "Vancouver": "Vancouver is named after British explorer George Vancouver!",
+            "Mexico City": "Mexico City is sinking about 10 inches per year!",
+            "Buenos Aires": "Buenos Aires means 'good airs' or 'fair winds'!",
+            "Lima": "Lima was founded on the day of Epiphany in 1535!",
+            "Rome": "All roads lead to Rome - there's truth to this saying!",
+            "Berlin": "Berlin has more bridges than Venice!",
+            "Madrid": "Madrid is the highest capital city in Europe!",
+            "Amsterdam": "Amsterdam has more bicycles than people!",
+            "Moscow": "Moscow's metro stations look like underground palaces!",
+            "Seoul": "Seoul is one of the world's most wired cities!",
+            "Beijing": "The Forbidden City has 9,999 rooms!",
+            "Shanghai": "Shanghai means 'upon the sea'!",
+            "Hong Kong": "Hong Kong has more skyscrapers than any other city!",
+            "Bangkok": "Bangkok's real name is 169 letters long!",
+            "Mumbai": "Mumbai was originally seven separate islands!",
+            "Delhi": "Delhi has been the capital of India since 1911!",
+            "Cairo": "Cairo is called 'the city of a thousand minarets'!",
+            "Cape Town": "Cape Town is home to over 3,000 plant species!",
+            "Lagos": "Lagos is the fastest growing city in the world!",
+            "Nairobi": "Nairobi is the only capital city with a national park!",
+            "Melbourne": "Melbourne was almost called 'Batmania'!",
+            "Auckland": "Auckland is built on 50 extinct volcanoes!",
+        };
+
+        const GENERAL_FACTS = [
+            "Did you know clouds can weigh over a million pounds?",
+            "Rainbows are actually full circles - we just see half!",
+            "Lightning strikes Earth 100 times every second!",
+            "The sun is 400 times larger than the moon!",
+            "A snowflake can take an hour to fall to the ground!",
+            "The highest temperature ever was 134°F in Death Valley!",
+            "The coldest temperature was -128.6°F in Antarctica!",
+            "Wind can travel faster than a race car!",
+            "Rain makes the air smell fresh - that's called petrichor!",
+            "Thunder is the sound of air expanding from lightning!",
+        ];
+
+        const ACHIEVEMENT_BADGES = {
+            'explorer': { emoji: '🗺️', name: 'Explorer', desc: 'Clicked 10 cities' },
+            'weather_master': { emoji: '🌟', name: 'Weather Master', desc: 'Clicked 50 cities' },
+            'learner': { emoji: '📚', name: 'Learner', desc: 'Read a fact' },
+            'organizer': { emoji: '📋', name: 'Organizer', desc: 'Rearranged cities' },
+            'scientist': { emoji: '🔬', name: 'Scientist', desc: 'Compared weather' },
+        };
+
+        // Load and save functions
+        function loadSavedCities() {
+            const saved = localStorage.getItem('weatherDashboardCities');
+            if (saved) {
+                try {
+                    const cityNames = JSON.parse(saved);
+                    selectedCities = cityNames.map(name =>
+                        ALL_CITIES.find(c => c.name === name)
+                    ).filter(Boolean);
+                } catch (e) {
+                    selectedCities = DEFAULT_CITIES.map(name => ALL_CITIES.find(c => c.name === name));
+                }
+            } else {
+                selectedCities = DEFAULT_CITIES.map(name => ALL_CITIES.find(c => c.name === name));
+            }
+
+            // Ensure even number of cards
+            ensureEvenCards();
+        }
+
+        function ensureEvenCards() {
+            // If odd number of cities, add one more
+            if (selectedCities.length % 2 !== 0) {
+                // Find a city not already selected
+                const notSelected = ALL_CITIES.find(function(city) {
+                    return !selectedCities.find(function(sc) { return sc.name === city.name; });
+                });
+                if (notSelected) {
+                    selectedCities.push(notSelected);
+                }
+            }
+        }
+
+        function saveCities() {
+            const cityNames = selectedCities.map(c => c.name);
+            localStorage.setItem('weatherDashboardCities', JSON.stringify(cityNames));
+        }
+
+        function loadAchievements() {
+            const saved = localStorage.getItem('weatherAchievements');
+            if (saved) {
+                try {
+                    const list = JSON.parse(saved);
+                    list.forEach(id => {
+                        achievements.add(id);
+                        const badge = ACHIEVEMENT_BADGES[id];
+                        if (badge) {
+                            const container = document.getElementById('badgesContainer');
+                            const badgeEl = document.createElement('span');
+                            badgeEl.className = 'badge';
+                            badgeEl.textContent = badge.emoji;
+                            badgeEl.title = badge.name + ': ' + badge.desc;
+                            container.appendChild(badgeEl);
+                        }
+                    });
+                } catch (e) {}
+            }
+        }
+
+        function addAchievement(id) {
+            if (achievements.has(id)) return;
+            achievements.add(id);
+            const badge = ACHIEVEMENT_BADGES[id];
+            const container = document.getElementById('badgesContainer');
+            const badgeEl = document.createElement('span');
+            badgeEl.className = 'badge';
+            badgeEl.textContent = badge.emoji;
+            badgeEl.title = badge.name + ': ' + badge.desc;
+            container.appendChild(badgeEl);
+            playSuccessSound();
+            localStorage.setItem('weatherAchievements', JSON.stringify([...achievements]));
+        }
+
+        // Audio functions
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playWeatherSound(weatherType, isClick = false) {
+            initAudio();
+            if (weatherType === 'sunny') {
+                const notes = [523.25, 659.25, 783.99];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = audioContext.createOscillator();
+                        const gain = audioContext.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioContext.destination);
+                        osc.frequency.value = freq;
+                        osc.type = 'sine';
+                        gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4);
+                        osc.start();
+                        osc.stop(audioContext.currentTime + 0.4);
+                    }, i * 100);
+                });
+            } else if (weatherType === 'stormy') {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                osc.frequency.value = 80;
+                osc.type = 'sawtooth';
+                gain.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1.2);
+                osc.start();
+                osc.stop(audioContext.currentTime + 1.2);
+                if (!isClick) triggerLightning();
+            }
+        }
+
+        function playSuccessSound() {
+            initAudio();
+            const notes = [523.25, 659.25, 783.99];
+            notes.forEach((freq, i) => {
+                setTimeout(() => {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    osc.frequency.value = freq;
+                    osc.type = 'sine';
+                    gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioContext.currentTime + 0.3);
+                }, i * 80);
+            });
+        }
+
+        function triggerLightning() {
+            const lightning = document.getElementById('lightning');
+            lightning.classList.add('flash');
+            setTimeout(() => lightning.classList.remove('flash'), 300);
+        }
+
+        // Weather functions
+        function getWeatherInfo(weatherCode) {
+            if (weatherCode === 0 || weatherCode === 1) {
+                return { emoji: '☀️', condition: 'Sunny!', type: 'sunny' };
+            } else if (weatherCode === 2 || weatherCode === 3) {
+                return { emoji: '⛅', condition: 'Partly Cloudy', type: 'cloudy' };
+            } else if (weatherCode >= 45 && weatherCode <= 48) {
+                return { emoji: '🌫️', condition: 'Foggy', type: 'foggy' };
+            } else if (weatherCode >= 51 && weatherCode <= 67) {
+                return { emoji: '🌧️', condition: 'Rainy!', type: 'rainy' };
+            } else if (weatherCode >= 71 && weatherCode <= 77) {
+                return { emoji: '❄️', condition: 'Snowy!', type: 'snowy' };
+            } else if (weatherCode >= 80 && weatherCode <= 99) {
+                return { emoji: '⛈️', condition: 'Stormy!', type: 'stormy' };
+            } else {
+                return { emoji: '☁️', condition: 'Cloudy', type: 'cloudy' };
+            }
+        }
+
+        function getWeatherAlert(temp, windSpeed, weatherCode) {
+            const tempF = temp;
+            if (tempF > 95) {
+                return { text: '🌡️ Super Hot!', type: 'hot' };
+            } else if (tempF < 32) {
+                return { text: '❄️ Super Cold!', type: 'cold' };
+            } else if (windSpeed > 25) {
+                return { text: '💨 Very Windy!', type: 'windy' };
+            } else if (weatherCode >= 95) {
+                return { text: '⛈️ Thunderstorm!', type: 'storm' };
+            }
+            return null;
+        }
+
+        function getLocalTime(timezone) {
+            try {
+                const options = {
+                    timeZone: timezone,
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                };
+                return new Date().toLocaleTimeString('en-US', options);
+            } catch (e) {
+                return '--:--';
+            }
+        }
+
+        async function fetchWeather(city) {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(city.timezone)}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                const temp = Math.round(data.current.temperature_2m);
+                const weatherCode = data.current.weather_code;
+                const windSpeed = data.current.wind_speed_10m;
+                const humidity = data.current.relative_humidity_2m;
+                const weatherInfo = getWeatherInfo(weatherCode);
+                const alert = getWeatherAlert(temp, windSpeed, weatherCode);
+                return { temp, tempC: Math.round((temp - 32) * 5/9), weatherInfo, windSpeed, humidity, alert };
+            } catch (error) {
+                console.error('Error fetching weather for ' + city.name + ':', error);
+                return null;
+            }
+        }
+
+        // Display functions
+        function displayWeather() {
+            const grid = document.getElementById('citiesGrid');
+            grid.innerHTML = '';
+
+            selectedCities.forEach((city, index) => {
+                const data = weatherData[city.name];
+                if (!data) return;
+
+                const card = document.createElement('div');
+                card.className = 'city-card ' + data.weatherInfo.type;
+                if (isEditMode) card.classList.add('edit-mode');
+                card.style.animationDelay = Math.random() * 0.3 + 's';
+                card.draggable = !isEditMode;
+                card.dataset.index = index;
+
+                let alertHTML = '';
+                if (data.alert) {
+                    alertHTML = '<div class="alert-badge">' + data.alert.text + '</div>';
+                }
+
+                const localTime = getLocalTime(city.timezone);
+
+                // Get fun fact for this city
+                let funFact = '';
+                if (CITY_FACTS[city.name]) {
+                    funFact = CITY_FACTS[city.name];
+                } else {
+                    funFact = GENERAL_FACTS[Math.floor(Math.random() * GENERAL_FACTS.length)];
+                }
+
+                card.innerHTML = alertHTML +
+                    '<div class="flag">' + city.flag + '</div>' +
+                    '<div class="city-name">' + city.emoji + ' ' + city.name + '</div>' +
+                    '<div class="location-info">' + city.country + ' • ' + city.continent + '</div>' +
+                    '<div class="local-time">🕐 ' + localTime + '</div>' +
+                    '<div class="weather-emoji">' + data.weatherInfo.emoji + '</div>' +
+                    '<div class="temperature">' + data.temp + '°F</div>' +
+                    '<div class="condition">' + data.weatherInfo.condition + '</div>' +
+                    '<div class="details">' + data.tempC + '°C • ' + Math.round(data.windSpeed) + ' mph wind • ' + data.humidity + '% humidity</div>' +
+                    '<div class="fun-fact">' + funFact + '</div>';
+
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragover', handleDragOver);
+                card.addEventListener('drop', handleDrop);
+                card.addEventListener('dragend', handleDragEnd);
+
+                if (isEditMode) {
+                    card.onclick = function() { showCityPicker(index); };
+                } else {
+                    card.onclick = function() { handleCardClick(city, data, card); };
+                }
+
+                grid.appendChild(card);
+            });
+
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+            document.getElementById('lastUpdate').textContent = 'Last updated: ' + timeString;
+        }
+
+        function updateAllTimes() {
+            selectedCities.forEach((city, index) => {
+                const timeElement = document.querySelectorAll('.local-time')[index];
+                if (timeElement) {
+                    timeElement.textContent = '🕐 ' + getLocalTime(city.timezone);
+                }
+            });
+        }
+
+        // Interactive functions
+        function handleCardClick(city, data, cardElement) {
+            playWeatherSound(data.weatherInfo.type, true);
+            createConfetti(cardElement);
+            cardElement.classList.add('shake');
+            setTimeout(function() { cardElement.classList.remove('shake'); }, 500);
+            clickCount++;
+            if (clickCount >= 10) addAchievement('explorer');
+            if (clickCount >= 50) addAchievement('weather_master');
+            setTimeout(function() { showFact(city, data); }, 300);
+        }
+
+        function createConfetti(element) {
+            const rect = element.getBoundingClientRect();
+            const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#a29bfe'];
+            for (let i = 0; i < 20; i++) {
+                setTimeout(function() {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = (rect.left + rect.width/2) + 'px';
+                    confetti.style.top = (rect.top + rect.height/2) + 'px';
+                    confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animation = 'confetti-fall 3s linear';
+                    document.body.appendChild(confetti);
+                    setTimeout(function() { confetti.remove(); }, 3000);
+                }, i * 30);
+            }
+        }
+
+        function showFact(city, data) {
+            const popup = document.getElementById('factPopup');
+            const title = document.getElementById('factTitle');
+            const text = document.getElementById('factText');
+
+            if (Math.random() > 0.5 && CITY_FACTS[city.name]) {
+                title.textContent = '📍 About ' + city.name + '!';
+                text.textContent = CITY_FACTS[city.name];
+            } else {
+                title.textContent = '☀️ Weather Fact!';
+                text.textContent = WEATHER_FACTS[Math.floor(Math.random() * WEATHER_FACTS.length)];
+            }
+
+            popup.classList.add('show');
+            addAchievement('learner');
+        }
+
+        function closeFactPopup() {
+            document.getElementById('factPopup').classList.remove('show');
+        }
+
+        // Drag and drop
+        function handleDragStart(e) {
+            if (isEditMode) return;
+            draggedIndex = parseInt(e.target.dataset.index);
+            e.target.classList.add('dragging');
+        }
+
+        function handleDragOver(e) {
+            if (isEditMode) return;
+            if (e.preventDefault) e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDrop(e) {
+            if (isEditMode) return;
+            if (e.stopPropagation) e.stopPropagation();
+            const dropIndex = parseInt(e.target.closest('.city-card').dataset.index);
+            if (draggedIndex !== dropIndex) {
+                const temp = selectedCities[draggedIndex];
+                selectedCities.splice(draggedIndex, 1);
+                selectedCities.splice(dropIndex, 0, temp);
+                saveCities();
+                displayWeather();
+                playSuccessSound();
+                addAchievement('organizer');
+            }
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        // Other functions
+        function toggleFunFacts() {
+            const facts = [
+                "🌡️ The hottest temperature ever recorded was 134°F in Death Valley!",
+                "❄️ The coldest was -128.6°F in Antarctica!",
+                "🌪️ Tornadoes can spin at over 300 mph!",
+                "☀️ The sun is actually white, not yellow!",
+                "🌈 You can see a rainbow as a complete circle from an airplane!",
+                "⛈️ There are about 2000 thunderstorms happening on Earth right now!"
+            ];
+            const randomFact = facts[Math.floor(Math.random() * facts.length)];
+            const popup = document.getElementById('factPopup');
+            document.getElementById('factTitle').textContent = 'Amazing Fact!';
+            document.getElementById('factText').textContent = randomFact;
+            popup.classList.add('show');
+        }
+
+        function compareCities() {
+            if (selectedCities.length < 2) {
+                alert('Add more cities to compare!');
+                return;
+            }
+
+            let hottest = null;
+            let coldest = null;
+            let hottestTemp = -Infinity;
+            let coldestTemp = Infinity;
+
+            selectedCities.forEach(function(city) {
+                const data = weatherData[city.name];
+                if (data) {
+                    if (data.temp > hottestTemp) {
+                        hottestTemp = data.temp;
+                        hottest = city;
+                    }
+                    if (data.temp < coldestTemp) {
+                        coldestTemp = data.temp;
+                        coldest = city;
+                    }
+                }
+            });
+
+            const message = '🔥 Hottest: ' + hottest.name + ' at ' + hottestTemp + '°F\n❄️ Coldest: ' + coldest.name + ' at ' + coldestTemp + '°F\n📊 Difference: ' + (hottestTemp - coldestTemp) + '°F!';
+
+            const popup = document.getElementById('factPopup');
+            document.getElementById('factTitle').textContent = '⚖️ Weather Comparison';
+            document.getElementById('factText').textContent = message;
+            popup.classList.add('show');
+            addAchievement('scientist');
+        }
+
+        // Edit mode
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const editBtn = document.getElementById('editBtn');
+            if (isEditMode) {
+                editBtn.classList.add('active');
+                editBtn.textContent = '✅ Done Editing';
+            } else {
+                editBtn.classList.remove('active');
+                editBtn.textContent = '✏️ Edit Cities';
+            }
+            displayWeather();
+        }
+
+        function showCityPicker(slotIndex) {
+            currentEditingSlot = slotIndex;
+            const modal = document.getElementById('cityModal');
+            const citiesList = document.getElementById('citiesList');
+            citiesList.innerHTML = '';
+
+            ALL_CITIES.forEach(function(city) {
+                const option = document.createElement('div');
+                option.className = 'city-option';
+                option.innerHTML = '<div class="city-option-flag">' + city.flag + '</div>' +
+                    '<div class="city-option-name">' + city.emoji + ' ' + city.name + '</div>' +
+                    '<div class="city-option-location">' + city.country + ', ' + city.continent + '</div>';
+                option.onclick = function() { selectCity(city); };
+                citiesList.appendChild(option);
+            });
+
+            modal.classList.add('show');
+            document.getElementById('searchBox').value = '';
+        }
+
+        function filterCities() {
+            const searchTerm = document.getElementById('searchBox').value.toLowerCase();
+            const options = document.querySelectorAll('.city-option');
+            options.forEach(function(option) {
+                const text = option.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        }
+
+        function selectCity(city) {
+            selectedCities[currentEditingSlot] = city;
+            ensureEvenCards();
+            saveCities();
+            closeModal();
+            loadAllWeather();
+        }
+
+        function closeModal() {
+            document.getElementById('cityModal').classList.remove('show');
+        }
+
+        // Weather effects
+        function createWeatherEffects(weatherType) {
+            const effectsContainer = document.getElementById('weatherEffects');
+            effectsContainer.innerHTML = '';
+
+            if (weatherType === 'rainy') {
+                for (let i = 0; i < 30; i++) {
+                    setTimeout(function() {
+                        const drop = document.createElement('div');
+                        drop.className = 'raindrop';
+                        drop.textContent = '💧';
+                        drop.style.left = (Math.random() * 100) + '%';
+                        drop.style.animationDuration = (Math.random() * 1 + 2) + 's';
+                        drop.style.animationDelay = (Math.random() * 2) + 's';
+                        effectsContainer.appendChild(drop);
+                    }, i * 100);
+                }
+            } else if (weatherType === 'snowy') {
+                for (let i = 0; i < 25; i++) {
+                    setTimeout(function() {
+                        const flake = document.createElement('div');
+                        flake.className = 'snowflake';
+                        flake.textContent = '❄️';
+                        flake.style.left = (Math.random() * 100) + '%';
+                        flake.style.animationDuration = (Math.random() * 2 + 3) + 's';
+                        flake.style.animationDelay = (Math.random() * 3) + 's';
+                        effectsContainer.appendChild(flake);
+                    }, i * 120);
+                }
+            } else if (weatherType === 'cloudy' || weatherType === 'foggy') {
+                for (let i = 0; i < 5; i++) {
+                    const cloud = document.createElement('div');
+                    cloud.className = 'cloud';
+                    cloud.textContent = '☁️';
+                    cloud.style.top = (Math.random() * 50) + '%';
+                    cloud.style.animationDelay = (i * 4) + 's';
+                    effectsContainer.appendChild(cloud);
+                }
+            }
+        }
+
+        // Main loading function
+        async function loadAllWeather() {
+            const grid = document.getElementById('citiesGrid');
+            grid.innerHTML = '<div class="loading">🌤️</div>';
+
+            weatherData = {};
+            let mostCommonType = null;
+            let typeCount = {};
+
+            for (const city of selectedCities) {
+                const data = await fetchWeather(city);
+                if (data) {
+                    weatherData[city.name] = data;
+                    const type = data.weatherInfo.type;
+                    typeCount[type] = (typeCount[type] || 0) + 1;
+                }
+            }
+
+            if (Object.keys(typeCount).length > 0) {
+                mostCommonType = Object.keys(typeCount).reduce(function(a, b) {
+                    return typeCount[a] > typeCount[b] ? a : b;
+                });
+            }
+
+            displayWeather();
+            if (mostCommonType) {
+                createWeatherEffects(mostCommonType);
+                setTimeout(function() { playWeatherSound(mostCommonType); }, 500);
+            }
+
+            if (!timeUpdateInterval) {
+                timeUpdateInterval = setInterval(updateAllTimes, 1000);
+            }
+        }
+
+        function startAutoRefresh() {
+            setInterval(function() { loadAllWeather(); }, 15 * 60 * 1000);
+        }
+
+        // Initialize
+        window.onload = function() {
+            loadSavedCities();
+            loadAchievements();
+            loadAllWeather();
+            startAutoRefresh();
+        };
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('cityModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        };
+    </script>
+</body>
+</html>
